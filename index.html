@@ -153,6 +153,43 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 18px 48px; }
 .pet-top b { color: var(--ink); font-weight: 600; }
 .pet .gauge i { background: var(--gem); }
 
+.autos { border-top: 1px solid var(--line); padding-top: 10px; }
+.autos > summary {
+  cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  font-weight: 600; list-style: none;
+}
+.autos > summary::-webkit-details-marker { display: none; }
+.autos > summary::before { content: "▸"; color: var(--muted); margin-right: 6px; display: inline-block; transition: transform .15s; }
+.autos[open] > summary::before { transform: rotate(90deg); }
+.autos > summary > span:first-child { flex: none; }
+.autos-count { color: var(--muted); font-weight: 400; font-size: 0.82rem; text-align: right; margin-left: auto; }
+.auto-empty { margin: 8px 0 0; color: var(--muted); font-size: 0.85rem; }
+.auto-list { display: grid; margin-top: 8px; }
+.auto-row {
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px;
+  width: 100%; min-height: 44px; padding: 6px 2px; text-align: left; cursor: pointer;
+  background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+}
+.auto-row:hover:not(:disabled) { background: rgba(44,90,120,.06); }
+.auto-row:disabled { cursor: not-allowed; }
+.auto-row.busy:disabled { cursor: progress; }
+.auto-lab { overflow-wrap: anywhere; }
+.auto-st { font-size: 0.78rem; color: var(--muted); text-align: right; }
+.auto-st.err { color: var(--bad); }
+.sw {
+  position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px;
+  background: #b9c4cb; transition: background .2s;
+}
+.sw::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  border-radius: 50%; background: #fff; transition: transform .2s;
+}
+.auto-row[aria-checked="true"] .sw { background: var(--on); }
+.auto-row[aria-checked="true"] .sw::after { transform: translateX(18px); }
+.auto-row:disabled .sw { opacity: .55; }
+.auto-row.busy .sw { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
 .card-foot { display: flex; justify-content: flex-end; }
 .del {
   background: none; border: 0; color: var(--bad); cursor: pointer; font-size: 0.85rem; padding: 2px 0;
@@ -167,8 +204,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 18px 48px; }
   .gain strong { font-size: 1.4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card.on .dot, .flash { animation: none; }
-  .gauge i { transition: none; }
+  .card.on .dot, .flash, .auto-row.busy .sw { animation: none; }
+  .gauge i, .sw, .sw::after, .autos > summary::before { transition: none; }
 }
 </style>
 </head>
@@ -395,6 +432,9 @@ function buildCard(key) {
       '<div><dt>' + label + '</dt><dd data-f="' + f + '"></dd></div>').join("") + '</dl>' +
     '<div class="pet"><div class="pet-top"><span>Điểm cho ăn Pet</span><b data-f="petText"></b></div>' +
     '<div class="gauge"><i data-f="petBar"></i></div></div>' +
+    '<details class="autos"><summary><span>Auto</span><span class="autos-count" data-f="autoCount"></span></summary>' +
+    '<p class="auto-empty" data-f="autoEmpty" hidden>Mod chưa gửi danh sách auto. Cần dùng bản mod mới có gửi mảng “autos”.</p>' +
+    '<div class="auto-list" data-f="autoList"></div></details>' +
     '<footer class="card-foot"><button class="del" type="button" hidden>Xoá khỏi danh sách</button></footer>';
   const f = {};
   el.querySelectorAll("[data-f]").forEach((n) => { f[n.dataset.f] = n; });
@@ -423,6 +463,130 @@ function put(card, field, text) {
 
 function isOn(key, now) {
   return meta[key] && now - meta[key].seen < STALE_MS;
+}
+
+/* ---------- điều khiển auto từ xa ----------
+   Bấm công tắc -> ghi lệnh vào cmd/<TOKEN>/<khoá nhân vật>/<id> = {"on":true|false}.
+   Công tắc KHÔNG tự đổi: chỉ đổi khi mod gửi lại "on" mới trong thống kê (mod đọc lệnh mỗi ~5 giây). */
+const CMD_TIMEOUT_MS = 25000;   // quá 25 giây mod vẫn chưa báo trạng thái mới -> coi như mod không đổi được
+const FAIL_SHOW_MS = 8000;      // thời gian hiện thông báo lỗi bên cạnh công tắc
+const pendingCmd = {};          // "khoá/id" -> { key, id, want, at }
+const cmdFail = {};             // "khoá/id" -> { text, until }
+
+function cmdUrl(key, id) {
+  return cfg.db + "/cmd/" + encodeURIComponent(cfg.k) + "/" + encodeURIComponent(key) + "/" + encodeURIComponent(id) + ".json";
+}
+
+/* xoá lệnh còn treo để mod không bất ngờ thực hiện lệnh cũ khi online lại */
+function cancelCmd(key, id) {
+  fetch(cmdUrl(key, id), { method: "DELETE" }).catch(() => {});
+}
+
+function failCmd(pk, text) {
+  cmdFail[pk] = { text, until: Date.now() + FAIL_SHOW_MS };
+}
+
+function sendCmd(key, id, want) {
+  const pk = key + "/" + id;
+  if (!cfg.db || !cfg.k || pendingCmd[pk] || !isOn(key, Date.now())) return;
+  const p = { key, id, want, at: Date.now() };
+  pendingCmd[pk] = p;
+  delete cmdFail[pk];
+  render();   // hiện "đang gửi lệnh" ngay, công tắc vẫn giữ trạng thái cũ
+  fetch(cmdUrl(key, id), { method: "PUT", body: JSON.stringify({ on: want }) })
+    .then((r) => {
+      if (r.ok) return;
+      const e = new Error("http " + r.status); e.status = r.status; throw e;
+    })
+    .catch((e) => {
+      if (pendingCmd[pk] !== p) return;
+      delete pendingCmd[pk];
+      failCmd(pk, e && (e.status === 401 || e.status === 403)
+        ? "Firebase từ chối ghi lệnh (kiểm tra rules nhánh cmd)" : "gửi lệnh lỗi");
+      render();
+    });
+}
+
+/* dọn lệnh: nhân vật offline hoặc quá hạn chờ mod */
+function sweepCmds(now) {
+  for (const pk of Object.keys(pendingCmd)) {
+    const p = pendingCmd[pk];
+    if (!isOn(p.key, now)) {
+      cancelCmd(p.key, p.id);
+      delete pendingCmd[pk];
+    } else if (now - p.at > CMD_TIMEOUT_MS) {
+      cancelCmd(p.key, p.id);
+      delete pendingCmd[pk];
+      failCmd(pk, "mod chưa đổi trạng thái");
+    }
+  }
+}
+
+function normAutos(raw) {
+  let list = [];
+  if (Array.isArray(raw)) list = raw;
+  else if (raw && typeof raw === "object") list = Object.keys(raw).sort((a, b) => a - b).map((k) => raw[k]);
+  return list.filter((a) => a && typeof a.id === "string");
+}
+
+function setText(n, text) { if (n.textContent !== text) n.textContent = text; }
+
+function renderAutos(card, key, c, online, now) {
+  const list = normAutos(c.autos);
+  const sig = list.map((a) => a.id).join("|");
+  if (card.autoSig !== sig) {          // danh sách id đổi (hoặc lần đầu) -> dựng lại các công tắc
+    card.autoSig = sig;
+    card.autoRows = {};
+    card.f.autoList.textContent = "";
+    for (const a of list) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "auto-row";
+      btn.setAttribute("role", "switch");
+      btn.setAttribute("aria-checked", "false");
+      const lab = document.createElement("span"); lab.className = "auto-lab";
+      const st = document.createElement("span"); st.className = "auto-st";
+      const sw = document.createElement("span"); sw.className = "sw"; sw.setAttribute("aria-hidden", "true");
+      btn.append(lab, st, sw);
+      const row = { btn, lab, st, on: false };
+      btn.addEventListener("click", () => sendCmd(key, a.id, !row.on));
+      card.f.autoList.appendChild(btn);
+      card.autoRows[a.id] = row;
+    }
+  }
+  card.f.autoEmpty.hidden = list.length > 0;
+
+  let onN = 0;
+  for (const a of list) {
+    const row = card.autoRows[a.id];
+    const pk = key + "/" + a.id;
+    const cur = a.on === true;
+    if (cur) onN++;
+    row.on = cur;
+    let p = pendingCmd[pk];
+    if (p && p.want === cur) {         // mod đã gửi lại đúng trạng thái yêu cầu -> xong
+      delete pendingCmd[pk];
+      delete cmdFail[pk];
+      p = null;
+    }
+    let msg = "", err = false;
+    if (p) {
+      msg = "đang gửi lệnh…";
+    } else if (cmdFail[pk]) {
+      if (cmdFail[pk].until > now) { msg = cmdFail[pk].text; err = true; } else delete cmdFail[pk];
+    }
+    setText(row.lab, a.label || a.id);
+    setText(row.st, msg);
+    row.st.classList.toggle("err", err);
+    row.btn.classList.toggle("busy", !!p);
+    const checked = cur ? "true" : "false";
+    if (row.btn.getAttribute("aria-checked") !== checked) row.btn.setAttribute("aria-checked", checked);
+    const lock = !online || !!p;       // offline hoặc đang chờ mod -> khoá
+    if (row.btn.disabled !== lock) row.btn.disabled = lock;
+  }
+  put(card, "autoCount", list.length
+    ? onN + "/" + list.length + " đang bật" + (online ? "" : " · khoá vì offline")
+    : "chưa có dữ liệu");
 }
 
 function updateCard(key, now) {
@@ -472,10 +636,13 @@ function updateCard(key, now) {
   const known = c.petPoint !== undefined && pp >= 0;
   put(card, "petText", (known ? pp : "?") + "/300");
   card.f.petBar.style.width = (known ? Math.min(100, pp / 3) : 0) + "%";
+
+  renderAutos(card, key, c, on, now);
 }
 
 function render() {
   const now = Date.now();
+  sweepCmds(now);
   const keys = Object.keys(chars);
   for (const k of Object.keys(cards)) {
     if (!chars[k]) { cards[k].el.remove(); delete cards[k]; }
@@ -515,6 +682,8 @@ $("setupForm").addEventListener("submit", (e) => {
   cfg = { db: $("inDb").value.trim().replace(/\/+$/, ""), k: $("inKey").value.trim() };
   saveCfg(cfg.db, cfg.k);
   chars = {}; for (const k of Object.keys(meta)) delete meta[k];
+  for (const k of Object.keys(pendingCmd)) delete pendingCmd[k];
+  for (const k of Object.keys(cmdFail)) delete cmdFail[k];
   render();
   connect();
 });
