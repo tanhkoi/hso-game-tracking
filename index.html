@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Theo dõi up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #dde4e8;
+  --paper: #f5f7f8;
+  --ink: #13222d;
+  --muted: #5b6d79;
+  --line: #c3cfd6;
+  --steel: #2c5a78;
+  --coin: #9a6a12;
+  --gem: #167474;
+  --on: #23864f;
+  --off: #7d8890;
+  --bad: #b4443c;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--steel); outline-offset: 2px; }
+
+.top {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 18px 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.top h1 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
+.top p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+.top-right { display: flex; align-items: center; gap: 12px; }
+.conn { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+.conn i { width: 9px; height: 9px; border-radius: 50%; background: var(--off); }
+.conn[data-s="ok"] i { background: var(--on); }
+.conn[data-s="retry"] i, .conn[data-s="connecting"] i { background: #c58a1e; }
+.conn[data-s="denied"] i, .conn[data-s="closed"] i { background: var(--bad); }
+.link-btn {
+  background: none; border: 1px solid var(--line); border-radius: 8px;
+  padding: 5px 12px; cursor: pointer; font-size: 0.85rem; color: var(--ink);
+}
+.link-btn:hover { background: var(--paper); }
+
+main { max-width: 1180px; margin: 0 auto; padding: 8px 18px 48px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+
+.notice {
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px 20px; max-width: 560px;
+}
+.notice h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.notice p { margin: 0 0 10px; color: var(--muted); }
+.notice.err { border-color: var(--bad); }
+.notice.err h2 { color: var(--bad); }
+
+#setup form { display: grid; gap: 12px; }
+#setup label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+#setup input {
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  font-weight: 400;
+}
+#setup .row { display: flex; gap: 10px; }
+.primary {
+  background: var(--steel); color: #fff; border: 0; border-radius: 8px;
+  padding: 9px 16px; cursor: pointer; font-weight: 600;
+}
+.primary:hover { background: #234b64; }
+
+/* ---------- thẻ nhân vật ---------- */
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px 14px;
+  display: grid;
+  gap: 14px;
+  transition: opacity .3s;
+}
+.card.off { opacity: .62; }
+.card.off .gauge i { background: var(--off); }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.name { margin: 0; font-size: 1.45rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.status { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--off); flex: none; }
+.card.on .dot { background: var(--on); box-shadow: 0 0 0 0 rgba(35,134,79,.5); animation: beat 2.4s infinite; }
+@keyframes beat {
+  0% { box-shadow: 0 0 0 0 rgba(35,134,79,.5); }
+  70%, 100% { box-shadow: 0 0 0 8px rgba(35,134,79,0); }
+}
+.server {
+  flex: none; font-size: 0.8rem; font-weight: 600; padding: 3px 10px;
+  border: 1px solid var(--steel); color: var(--steel); border-radius: 999px; white-space: nowrap;
+}
+
+.level { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.lv { font-weight: 800; font-size: 1.05rem; }
+.pct { font-weight: 600; min-width: 4.4em; text-align: right; }
+.gauge {
+  height: 12px; background: #dbe3e8; border-radius: 3px; overflow: hidden; position: relative;
+}
+.gauge i { display: block; height: 100%; width: 0; background: var(--steel); transition: width .6s ease; }
+.gauge::after { /* vạch chia 10%, giống thanh EXP trong game */
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 2px), var(--paper) calc(10% - 2px), var(--paper) 10%);
+}
+
+.gains { display: grid; gap: 10px; }
+.gain {
+  border-left: 3px solid var(--line); padding-left: 12px; min-width: 0;
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "label num" "rate num";
+  column-gap: 12px; align-items: center;
+}
+.gain .label { grid-area: label; }
+.gain small { grid-area: rate; }
+.gain strong { grid-area: num; text-align: right; white-space: nowrap; }
+.gain.coin { border-color: var(--coin); }
+.gain.exp { border-color: var(--steel); }
+.gain .label { font-size: 0.8rem; color: var(--muted); }
+.gain strong { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+.gain.coin strong { color: var(--coin); }
+.gain.exp strong { color: var(--steel); }
+.gain small { font-size: 0.8rem; color: var(--muted); }
+
+.facts { margin: 0; display: grid; }
+.facts div {
+  display: flex; justify-content: space-between; gap: 14px;
+  padding: 6px 0; border-top: 1px solid var(--line);
+}
+.facts dt { color: var(--muted); flex: none; }
+.facts dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+.pet { display: grid; gap: 5px; }
+.pet-top { display: flex; justify-content: space-between; color: var(--muted); }
+.pet-top b { color: var(--ink); font-weight: 600; }
+.pet .gauge i { background: var(--gem); }
+
+.card-foot { display: flex; justify-content: flex-end; }
+.del {
+  background: none; border: 0; color: var(--bad); cursor: pointer; font-size: 0.85rem; padding: 2px 0;
+}
+.del:hover { text-decoration: underline; }
+
+.flash { animation: flash 1.1s ease-out; }
+@keyframes flash { from { background: rgba(197,138,30,.35); } to { background: transparent; } }
+
+@media (max-width: 420px) {
+  .grid { grid-template-columns: 1fr; }
+  .gain strong { font-size: 1.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.on .dot, .flash { animation: none; }
+  .gauge i { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>Theo dõi up</h1>
+    <p id="summary">Knight Age Online</p>
+  </div>
+  <div class="top-right">
+    <span class="conn" id="conn" data-s="connecting"><i></i><span id="connText">Đang kết nối</span></span>
+    <button class="link-btn" id="btnSettings" type="button">Cài đặt</button>
+  </div>
+</header>
+
+<main>
+  <section class="notice" id="setup" hidden>
+    <h2>Kết nối với Firebase</h2>
+    <p>Nhập URL Realtime Database và mã bí mật (TOKEN) trùng với mod. Thông tin được lưu trên trình duyệt này.</p>
+    <form id="setupForm">
+      <label>URL Realtime Database
+        <input id="inDb" type="url" placeholder="https://ten-project-default-rtdb.firebaseio.com" required autocomplete="off">
+      </label>
+      <label>Mã bí mật (TOKEN)
+        <input id="inKey" type="text" required autocomplete="off" spellcheck="false">
+      </label>
+      <div class="row">
+        <button class="primary" type="submit">Lưu và kết nối</button>
+        <button class="link-btn" id="btnCancel" type="button" hidden>Huỷ</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="notice err" id="errBox" hidden>
+    <h2>Không đọc được dữ liệu</h2>
+    <p id="errText"></p>
+  </section>
+
+  <section class="notice" id="empty" hidden>
+    <h2>Chưa có nhân vật nào</h2>
+    <p>Mở game với mod đã bật gửi thống kê. Nhân vật sẽ hiện ở đây sau vài giây khi vào map.</p>
+  </section>
+
+  <div class="grid" id="grid"></div>
+</main>
+
+<script>
+"use strict";
+
+/* Có thể điền sẵn URL Firebase ở đây để khỏi nhập trên từng thiết bị. Mã bí mật thì không nên đưa vào repo. */
+const DEFAULT_DB = "";
+
+const STALE_MS = 20000;           // quá 20 giây không có dữ liệu mới thì coi là offline
+const CFG_KEY = "theodoiup.cfg";
+
+const $ = (id) => document.getElementById(id);
+const grid = $("grid");
+
+/* ---------- cấu hình ---------- */
+function loadCfg() {
+  const q = new URLSearchParams(location.search);
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CFG_KEY) || "{}"); } catch (e) {}
+  const db = (q.get("db") || saved.db || DEFAULT_DB || "").trim().replace(/\/+$/, "");
+  const k = (q.get("k") || saved.k || "").trim();
+  if ((q.get("db") || q.get("k")) && db && k) saveCfg(db, k);
+  return { db, k };
+}
+function saveCfg(db, k) {
+  try { localStorage.setItem(CFG_KEY, JSON.stringify({ db, k })); } catch (e) {}
+}
+let cfg = loadCfg();
+
+/* ---------- định dạng ---------- */
+const fmt = (n) => {
+  n = Math.round(Number(n) || 0);
+  return (n < 0 ? "-" : "") + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+};
+const signed = (n) => (n > 0 ? "+" : "") + fmt(n);
+/* v tính theo phần nghìn: 1000 = 100% (giống game), 1523 -> "152,3%" */
+function pctFromPermille(v) {
+  v = Math.round(Number(v) || 0);
+  const neg = v < 0; if (neg) v = -v;
+  return (neg ? "-" : "") + fmt(Math.floor(v / 10)) + "," + (v % 10) + "%";
+}
+function dur(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+function ago(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 5) return "vừa xong";
+  if (s < 60) return s + " giây trước";
+  if (s < 3600) return Math.floor(s / 60) + " phút trước";
+  if (s < 86400) return Math.floor(s / 3600) + " giờ trước";
+  return Math.floor(s / 86400) + " ngày trước";
+}
+const dash = (v) => (v === undefined || v === null || v === "" ? "--" : v);
+
+/* ---------- trạng thái dữ liệu ---------- */
+let chars = {};          // key -> dữ liệu nhân vật
+const meta = {};         // key -> { updatedAt, seen } ; seen = giờ máy này nhận được bản cập nhật mới nhất
+const cards = {};        // key -> { el, f: {field: element} }
+
+function setAtPath(path, data) {
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length === 0) { chars = (data && typeof data === "object") ? data : {}; return; }
+  let node = chars;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (node[parts[i]] === undefined || node[parts[i]] === null || typeof node[parts[i]] !== "object") {
+      if (data === null) return;
+      node[parts[i]] = {};
+    }
+    node = node[parts[i]];
+  }
+  const last = parts[parts.length - 1];
+  if (data === null) delete node[last]; else node[last] = data;
+}
+
+function onStream(e, isPatch) {
+  let msg;
+  try { msg = JSON.parse(e.data); } catch (err) { return; }
+  if (isPatch && msg.data && typeof msg.data === "object") {
+    for (const k of Object.keys(msg.data)) setAtPath((msg.path === "/" ? "" : msg.path) + "/" + k, msg.data[k]);
+  } else {
+    setAtPath(msg.path, msg.data);
+  }
+  syncMeta();
+  render();
+}
+
+function syncMeta() {
+  const now = Date.now();
+  for (const key of Object.keys(meta)) if (!chars[key]) delete meta[key];
+  for (const key of Object.keys(chars)) {
+    const c = chars[key];
+    if (!c || typeof c !== "object") { delete chars[key]; continue; }
+    const m = meta[key];
+    if (!m) {
+      /* lần đầu thấy: ước lượng theo mốc thời gian server, không vượt quá giờ hiện tại */
+      meta[key] = { updatedAt: c.updatedAt, seen: Math.min(now, Number(c.updatedAt) || 0) };
+    } else if (m.updatedAt !== c.updatedAt) {
+      m.updatedAt = c.updatedAt;
+      m.seen = now;
+    }
+  }
+}
+
+/* ---------- kết nối realtime (Firebase REST streaming) ---------- */
+let es = null, retryTimer = null;
+const CONN_TEXT = {
+  connecting: "Đang kết nối",
+  ok: "Đã kết nối",
+  retry: "Mất kết nối, đang thử lại",
+  denied: "Bị từ chối truy cập",
+  closed: "Không kết nối được"
+};
+function setConn(s) {
+  $("conn").dataset.s = s;
+  $("connText").textContent = CONN_TEXT[s];
+  const err = $("errBox");
+  if (s === "denied" || s === "closed") {
+    $("errText").textContent = s === "denied"
+      ? "Firebase từ chối quyền đọc. Kiểm tra lại rules và mã bí mật (TOKEN)."
+      : "Kiểm tra URL Realtime Database, mã bí mật và rules. Trang sẽ tự thử lại sau 10 giây.";
+    err.hidden = false;
+  } else {
+    err.hidden = true;
+  }
+}
+function connect() {
+  clearTimeout(retryTimer);
+  if (es) { es.close(); es = null; }
+  if (!cfg.db || !cfg.k) { showSetup(false); return; }
+  hideSetup();
+  setConn("connecting");
+  es = new EventSource(cfg.db + "/stats/" + encodeURIComponent(cfg.k) + ".json");
+  es.addEventListener("open", () => setConn("ok"));
+  es.addEventListener("put", (e) => onStream(e, false));
+  es.addEventListener("patch", (e) => onStream(e, true));
+  es.addEventListener("cancel", () => setConn("denied"));
+  es.addEventListener("auth_revoked", () => setConn("denied"));
+  es.onerror = () => {
+    if (es && es.readyState === 2) {          // trình duyệt bỏ cuộc, tự mở lại sau 10 giây
+      setConn("closed");
+      retryTimer = setTimeout(connect, 10000);
+    } else {
+      setConn("retry");
+    }
+  };
+}
+
+/* ---------- giao diện ---------- */
+const FACTS = [
+  ["map", "Đang ở map"],
+  ["target", "Map target"],
+  ["pos", "Tọa độ"],
+  ["coin", "Vàng"],
+  ["gem", "Ngọc"],
+  ["online", "Thời gian online"],
+  ["logout", "Số lần logout"],
+  ["free", "Ô hành trang còn lại"],
+  ["pickup", "Nhặt trang bị"],
+  ["petMode", "Cho Pet ăn"]
+];
+
+function buildCard(key) {
+  const el = document.createElement("article");
+  el.className = "card off";
+  el.innerHTML =
+    '<header class="card-head"><div><h2 class="name" data-f="name"></h2>' +
+    '<p class="status"><span class="dot"></span><span data-f="status"></span></p></div>' +
+    '<span class="server" data-f="server"></span></header>' +
+    '<div class="level"><span class="lv">Lv <span data-f="lv"></span></span>' +
+    '<div class="gauge"><i data-f="expBar"></i></div><span class="pct" data-f="exp"></span></div>' +
+    '<div class="gains">' +
+    '<div class="gain coin"><span class="label">Vàng up</span><strong data-f="gainCoin"></strong><small data-f="rateCoin"></small></div>' +
+    '<div class="gain exp"><span class="label">Kinh nghiệm up</span><strong data-f="gainExp"></strong><small data-f="rateExp"></small></div>' +
+    '</div>' +
+    '<dl class="facts">' + FACTS.map(([f, label]) =>
+      '<div><dt>' + label + '</dt><dd data-f="' + f + '"></dd></div>').join("") + '</dl>' +
+    '<div class="pet"><div class="pet-top"><span>Điểm cho ăn Pet</span><b data-f="petText"></b></div>' +
+    '<div class="gauge"><i data-f="petBar"></i></div></div>' +
+    '<footer class="card-foot"><button class="del" type="button" hidden>Xoá khỏi danh sách</button></footer>';
+  const f = {};
+  el.querySelectorAll("[data-f]").forEach((n) => { f[n.dataset.f] = n; });
+  const del = el.querySelector(".del");
+  del.addEventListener("click", () => {
+    const name = (chars[key] && chars[key].name) || key;
+    if (!confirm("Xoá " + name + " khỏi danh sách? Nhân vật sẽ hiện lại nếu mod gửi dữ liệu mới.")) return;
+    fetch(cfg.db + "/stats/" + encodeURIComponent(cfg.k) + "/" + encodeURIComponent(key) + ".json", { method: "DELETE" })
+      .catch(() => alert("Không xoá được. Kiểm tra kết nối hoặc rules."));
+  });
+  cards[key] = { el, f, del };
+  return cards[key];
+}
+
+function put(card, field, text) {
+  const n = card.f[field];
+  text = String(text);
+  if (n.textContent !== text) {
+    const had = n.textContent !== "";
+    n.textContent = text;
+    if (had && n.closest(".gains, .facts, .level")) {
+      n.classList.remove("flash"); void n.offsetWidth; n.classList.add("flash");
+    }
+  }
+}
+
+function isOn(key, now) {
+  return meta[key] && now - meta[key].seen < STALE_MS;
+}
+
+function updateCard(key, now) {
+  const c = chars[key], m = meta[key];
+  const card = cards[key] || buildCard(key);
+  const on = isOn(key, now);
+  card.el.classList.toggle("on", on);
+  card.el.classList.toggle("off", !on);
+  card.del.hidden = on;
+
+  put(card, "name", dash(c.name));
+  put(card, "server", dash(c.server));
+  put(card, "status", on ? "Đang online" : "Offline, lần cuối " + ago(now - m.seen));
+
+  put(card, "lv", dash(c.lv));
+  const pct = Math.max(0, Math.min(1000, Number(c.expPct) || 0));
+  put(card, "exp", Math.floor(pct / 10) + "," + (pct % 10) + "%");
+  card.f.expBar.style.width = (pct / 10) + "%";
+
+  /* thời gian online chạy tiếp giữa hai lần cập nhật để đồng hồ không bị giật */
+  const base = Number(c.onlineSec) || 0;
+  const online = on ? base + (now - m.seen) / 1000 : base;
+  const gc = Number(c.gainCoin) || 0, ge = Number(c.gainExp) || 0;
+  put(card, "gainCoin", signed(gc));
+  put(card, "gainExp", (ge < 0 ? "-" : "+") + pctFromPermille(Math.abs(ge)));
+  if (base >= 60) {
+    put(card, "rateCoin", "khoảng " + signed(gc * 3600 / base) + " mỗi giờ");
+    put(card, "rateExp", "khoảng " + (ge < 0 ? "-" : "+") + pctFromPermille(Math.abs(ge) * 3600 / base) + " mỗi giờ");
+  } else {
+    put(card, "rateCoin", "tính tốc độ sau 1 phút online");
+    put(card, "rateExp", "");
+  }
+
+  put(card, "map", dash(c.map));
+  put(card, "target", c.target || "--");
+  put(card, "pos", c.x === undefined ? "--" : c.x + ", " + c.y);
+  put(card, "coin", fmt(c.coin));
+  put(card, "gem", fmt(c.gem));
+  put(card, "online", dur(online));
+  put(card, "logout", dash(c.logout));
+  put(card, "free", dash(c.freeSlots));
+  put(card, "pickup", c.pickup || "Tắt");
+  put(card, "petMode", c.petMode || "Tắt");
+
+  const pp = Number(c.petPoint);
+  const known = c.petPoint !== undefined && pp >= 0;
+  put(card, "petText", (known ? pp : "?") + "/300");
+  card.f.petBar.style.width = (known ? Math.min(100, pp / 3) : 0) + "%";
+}
+
+function render() {
+  const now = Date.now();
+  const keys = Object.keys(chars);
+  for (const k of Object.keys(cards)) {
+    if (!chars[k]) { cards[k].el.remove(); delete cards[k]; }
+  }
+  keys.sort((a, b) =>
+    (isOn(b, now) - isOn(a, now)) || String(chars[a].name).localeCompare(String(chars[b].name), "vi"));
+  keys.forEach((k, i) => {
+    updateCard(k, now);
+    const el = cards[k].el;
+    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null);
+  });
+  const onCount = keys.filter((k) => isOn(k, now)).length;
+  $("summary").textContent = keys.length
+    ? onCount + "/" + keys.length + " nhân vật đang online"
+    : "Knight Age Online";
+  $("empty").hidden = keys.length > 0 || !cfg.db || !cfg.k || $("errBox").hidden === false;
+}
+
+/* cập nhật mỗi giây: đồng hồ online, "cập nhật … trước", chuyển trạng thái offline */
+setInterval(render, 1000);
+
+/* ---------- cài đặt ---------- */
+function showSetup(canCancel) {
+  $("inDb").value = cfg.db || "";
+  $("inKey").value = cfg.k || "";
+  $("btnCancel").hidden = !canCancel;
+  $("setup").hidden = false;
+  $("empty").hidden = true;
+  setConn("connecting");
+  $("connText").textContent = "Chưa cấu hình";
+}
+function hideSetup() { $("setup").hidden = true; }
+$("btnSettings").addEventListener("click", () => showSetup(!!(cfg.db && cfg.k)));
+$("btnCancel").addEventListener("click", () => { hideSetup(); connect(); });
+$("setupForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  cfg = { db: $("inDb").value.trim().replace(/\/+$/, ""), k: $("inKey").value.trim() };
+  saveCfg(cfg.db, cfg.k);
+  chars = {}; for (const k of Object.keys(meta)) delete meta[k];
+  render();
+  connect();
+});
+
+connect();
+</script>
+</body>
+</html>
