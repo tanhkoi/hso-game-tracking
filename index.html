@@ -366,6 +366,7 @@ function connect() {
 /* ---------- giao diện ---------- */
 const FACTS = [
   ["map", "Đang ở map"],
+  ["khu", "Đang ở Khu"],
   ["target", "Map target"],
   ["pos", "Tọa độ"],
   ["coin", "Vàng"],
@@ -456,6 +457,7 @@ function updateCard(key, now) {
   }
 
   put(card, "map", dash(c.map));
+  put(card, "khu", c.khu > 0 ? c.khu : "--");
   put(card, "target", c.target || "--");
   put(card, "pos", c.x === undefined ? "--" : c.x + ", " + c.y);
   put(card, "coin", fmt(c.coin));
