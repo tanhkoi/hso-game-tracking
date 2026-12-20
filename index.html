@@ -598,10 +598,11 @@ const AUTO_ALLOW = [
   /auto\s*up\s*level/,   // Auto Up Level
   /nhat\s*do/,    // Auto Nhặt đồ
   /cho\s*pet/,          // Auto Cho Pet Ăn và các mục liên quan đến Pet
-  /vut\s*do/      // Auto Vứt đồ
+  /vut\s*do/,      // Auto Vứt đồ
   // /hoi\s*sinh/,   // (ví dụ) Auto Hồi Sinh  -- đang ẩn
   // /loc\s*do/,     // (ví dụ) Auto Lọc đồ    -- đang ẩn
   // /tu\s*danh/,    // (ví dụ) Auto Tự Đánh   -- đang ẩn
+  /dang\s*nhap/
 ];
 function plain(t) {
   return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
