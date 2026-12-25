@@ -96,6 +96,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 18px 48px; }
   transition: opacity .3s;
 }
 .card.off { opacity: .62; }
+.card.standby .level, .card.standby .gains, .card.standby .facts, .card.standby .pet { display: none; }
 .card.off .gauge i { background: var(--off); }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .name { margin: 0; font-size: 1.45rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
@@ -758,13 +759,16 @@ function updateCard(key, now) {
   const on = isOn(key, now);
   card.el.classList.toggle("on", on);
   card.el.classList.toggle("off", !on);
+  card.el.classList.toggle("standby", !!c.standby);
+  const state = on ? (c.standby ? "Đang chờ lệnh đăng nhập lại" : "Đang online")
+                   : "Offline, lần cuối " + ago(now - m.seen);
   card.del.hidden = on;
 
   put(card, "name", dash(c.name));
   put(card, "server", dash(c.server));
-  put(card, "status", on ? "Đang online" : "Offline, lần cuối " + ago(now - m.seen));
+  put(card, "status", state);
   put(card, "pName", dash(c.name));
-  put(card, "pStatus", (on ? "Đang online" : "Offline, lần cuối " + ago(now - m.seen)) + (c.server ? " · " + c.server : ""));
+  put(card, "pStatus", state + (c.server ? " · " + c.server : ""));
 
   put(card, "lv", dash(c.lv));
   const pct = Math.max(0, Math.min(1000, Number(c.expPct) || 0));
@@ -819,9 +823,10 @@ function render() {
     const el = cards[k].el;
     if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null);
   });
-  const onCount = keys.filter((k) => isOn(k, now)).length;
-  $("summary").textContent = keys.length
-    ? onCount + "/" + keys.length + " nhân vật đang online"
+  const real = keys.filter((k) => !chars[k].standby);   // thẻ chờ không phải một nhân vật
+  const onCount = real.filter((k) => isOn(k, now)).length;
+  $("summary").textContent = real.length
+    ? onCount + "/" + real.length + " nhân vật đang online"
     : "Knight Age Online";
   $("empty").hidden = keys.length > 0 || !cfg.db || !cfg.k || $("errBox").hidden === false;
 }
